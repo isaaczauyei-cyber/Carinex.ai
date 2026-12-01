@@ -3,6 +3,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import CourseTracker from "@/components/CourseTracker";
+import { getAccessibleCourseIds } from "@/lib/course-access";
 
 type CourseRow = {
   id: number;
@@ -18,6 +19,7 @@ type CourseRow = {
   image_url?: string | null;
   is_in_house?: boolean;
   is_published?: boolean | null;
+  is_preparing?: boolean | null;
 };
 
 type Specialization = { id: number; name: string; slug: string };
@@ -68,7 +70,7 @@ export default async function LearningHubPage() {
     .filter(Boolean);
   const specIds = specializations.map((spec) => spec.id);
   const courseSelect =
-    "id, title, provider, track_type, price_display, affiliate_link, summary, specialization_id, duration_display, level, image_url, is_in_house, is_published";
+    "id, title, provider, track_type, price_display, affiliate_link, summary, specialization_id, duration_display, level, image_url, is_in_house, is_published, is_preparing";
   const publicationFilter =
     "is_in_house.is.null,is_in_house.eq.false,is_published.is.null,is_published.eq.true";
   const completionCourseIds = Array.from(
@@ -90,6 +92,7 @@ export default async function LearningHubPage() {
         .map((course) => [course.id, course as CourseRow])
     ).values()
   );
+  const accessibleCourseIds = await getAccessibleCourseIds(user.id);
   const completionByCourseId = new Map<number, Completion>(
     (completions || []).map((completion) => [completion.course_id, completion as Completion])
   );
@@ -192,7 +195,7 @@ export default async function LearningHubPage() {
                   ) : (
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                       {specCourses.map((course) => (
-                        <CourseTracker key={course.id} nurseId={profile.id} course={course} completion={completionByCourseId.get(course.id) || null} />
+                        <CourseTracker key={course.id} nurseId={profile.id} course={course} completion={completionByCourseId.get(course.id) || null} hasAccess={accessibleCourseIds.has(course.id)} />
                       ))}
                     </div>
                   )}
@@ -209,7 +212,7 @@ export default async function LearningHubPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {separatelyEnrolledCourses.map((course) => (
-                    <CourseTracker key={course.id} nurseId={profile.id} course={course} completion={completionByCourseId.get(course.id) || null} />
+                    <CourseTracker key={course.id} nurseId={profile.id} course={course} completion={completionByCourseId.get(course.id) || null} hasAccess={accessibleCourseIds.has(course.id)} />
                   ))}
                 </div>
               </section>
