@@ -43,7 +43,7 @@ export default async function AssessmentPage() {
   const { data: aiCourses } = await supabase
     .from("courses")
     .select(
-      "id, title, summary, duration_display, level, specialization_id"
+      "id, title, summary, duration_display, level, specialization_id, is_preparing"
     )
     .ilike("title", "%AI in Nursing%")
     .order("id", { ascending: true })
