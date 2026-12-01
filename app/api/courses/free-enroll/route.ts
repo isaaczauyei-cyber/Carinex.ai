@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const admin = createAdminClient();
   const [{ data: profile }, { data: course }] = await Promise.all([
     admin.from("nurse_profiles").select("id").eq("user_id", user.id).maybeSingle(),
-    admin.from("courses").select("id, title, is_in_house, is_published, is_free, trial_enabled, price_course_only, price_course_plus_guide").eq("id", courseId).maybeSingle(),
+    admin.from("courses").select("id, title, is_in_house, is_published, is_preparing, is_free, trial_enabled, price_course_only, price_course_plus_guide").eq("id", courseId).maybeSingle(),
   ]);
 
   if (!profile) return NextResponse.json({ error: "Complete your nurse profile before enrolling." }, { status: 403 });
@@ -59,6 +59,11 @@ export async function POST(req: NextRequest) {
         .maybeSingle();
 
   if (lookupError) return NextResponse.json({ error: "Could not verify your enrollment. Please try again." }, { status: 500 });
+
+  // Courses still being prepared take no new learners. Existing enrolments are not touched.
+  if (!isCourseAdmin && !existingEnrollment && course.is_preparing === true) {
+    return NextResponse.json({ error: "This course is still being prepared. Join the waitlist on the course page and we will email you when it opens." }, { status: 403 });
+  }
 
   if (!isCourseAdmin && !existingEnrollment) {
     const now = new Date();
