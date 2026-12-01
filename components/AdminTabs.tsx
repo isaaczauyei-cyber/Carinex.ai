@@ -9,6 +9,7 @@ const tabs = [
   { href: "/admin/users", label: "Users", roles: ["general_admin", "customer_experience"] },
   { href: "/admin/analytics", label: "Analytics", roles: ["general_admin", "customer_experience"] },
   { href: "/admin/enrollments", label: "Paid Enrolments", roles: ["general_admin", "financial"] },
+  { href: "/admin/waitlist", label: "Course Waitlist", roles: ["general_admin", "course_content"] },
   { href: "/admin/in-house-courses", label: "In-House Courses", roles: ["general_admin", "course_content"] },
   { href: "/admin/courses", label: "Course Reviews", roles: ["general_admin", "course_content"] },
   { href: "/admin/course-content", label: "Course Content", roles: ["general_admin", "course_content"] },

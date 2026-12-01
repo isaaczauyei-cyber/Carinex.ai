@@ -10,6 +10,7 @@ type Course = {
   summary: string | null;
   image_url?: string | null;
   is_in_house?: boolean;
+  is_preparing?: boolean | null;
 };
 
 type Completion = {
@@ -30,11 +31,15 @@ const statusLabels: Record<string, string> = {
 export default function CourseTracker({
   course,
   completion,
+  hasAccess = false,
 }: {
   nurseId: string;
   course: Course;
   completion: Completion;
+  // True when this person already holds working access, so the course is open for them.
+  hasAccess?: boolean;
 }) {
+  const preparing = course.is_preparing === true && !hasAccess;
   // Pathway cards should always open the course details page first. The
   // course details page handles enrollment/access and offers the explicit
   // action to enter the in-house module player.
@@ -50,11 +55,12 @@ export default function CourseTracker({
             <span className="text-4xl font-extrabold tracking-tight text-white/90" aria-hidden="true">C<span className="text-emerald-300">+</span></span>
           </div>
         )}
-        {course.is_in_house && <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-800 shadow-sm">Carinex Original</span>}
+        {preparing && <span className="absolute left-3 top-3 rounded-md bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-amber-900 shadow-sm">Preparing</span>}
+        {!preparing && course.is_in_house && <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-800 shadow-sm">Carinex Original</span>}
       </a>
 
       <div className="flex flex-1 flex-col p-4 sm:p-5">
-        <p className="text-xs font-semibold text-slate-500">{course.provider || "Carinex Learning"}</p>
+        <p className="text-xs font-semibold text-slate-500">{preparing && !course.is_in_house ? "Carinex Learning" : course.provider || "Carinex Learning"}</p>
         <a href={courseHref} className="mt-2 line-clamp-2 text-base font-bold leading-6 text-slate-900 transition hover:text-carinex-emerald focus-visible:text-carinex-emerald">
           {course.title}
         </a>
@@ -63,13 +69,13 @@ export default function CourseTracker({
         <div className="mt-4 flex flex-wrap gap-2">
           {course.duration_display && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">◷ {course.duration_display}</span>}
           {course.level && <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{course.level}</span>}
-          {completion?.status && <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${statusStyles[completion.status]}`}>{statusLabels[completion.status]}</span>}
+          {!preparing && completion?.status && <span className={`rounded-md border px-2.5 py-1 text-xs font-semibold ${statusStyles[completion.status]}`}>{statusLabels[completion.status]}</span>}
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-slate-100 pt-4 mt-5">
-          <p className="text-sm font-bold text-slate-800">{course.price_display || (course.is_in_house ? "Included in Carinex" : "Course details")}</p>
+          <p className="text-sm font-bold text-slate-800">{preparing ? "Course unavailable, preparing" : course.price_display || (course.is_in_house ? "Included in Carinex" : "Course details")}</p>
           <a href={courseHref} className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg bg-carinex-emerald px-3.5 py-2 text-xs font-bold text-white transition hover:opacity-90 sm:text-sm">
-            {completion?.status === "completed" ? "Review course" : "View course"} <span className="ml-1.5" aria-hidden="true">→</span>
+            {preparing ? "Join waitlist" : completion?.status === "completed" ? "Review course" : "View course"} <span className="ml-1.5" aria-hidden="true">→</span>
           </a>
         </div>
       </div>

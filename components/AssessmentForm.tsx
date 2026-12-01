@@ -28,6 +28,7 @@ type AiCourse = {
   duration_display: string | null;
   level: string | null;
   specialization_id: number | null;
+  is_preparing?: boolean | null;
 } | null;
 
 export default function AssessmentForm({
@@ -197,6 +198,19 @@ export default function AssessmentForm({
             )}
           </div>
 
+          {aiCourse.is_preparing === true ? (
+            <>
+              <p className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                This course is being prepared. You can join the waitlist and we will email you when it opens.
+              </p>
+              <a
+                href={`/courses/${aiCourse.id}`}
+                className="mt-4 inline-block rounded-full bg-carinex-navy px-6 py-3 text-sm font-semibold text-white transition hover:bg-carinex-navy/90"
+              >
+                See details and join the waitlist →
+              </a>
+            </>
+          ) : (
           <button
             onClick={handleAiEnroll}
             disabled={aiEnrollState !== "idle"}
@@ -206,6 +220,7 @@ export default function AssessmentForm({
               ? "Starting…"
               : "Start AI in Nursing →"}
           </button>
+          )}
         </div>
       )}
 
