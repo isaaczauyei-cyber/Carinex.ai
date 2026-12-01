@@ -37,13 +37,17 @@ export async function POST(req: NextRequest) {
     // cannot choose the Flutterwave amount.
     const { data: course, error: courseError } = await admin
       .from("courses")
-      .select("id, title, is_in_house, is_free, price_course_only, price_course_plus_guide")
+      .select("id, title, is_in_house, is_preparing, is_free, price_course_only, price_course_plus_guide")
       .eq("id", courseId)
       .maybeSingle();
 
     if (courseError) throw courseError;
     if (!course?.is_in_house) {
       return NextResponse.json({ error: "This course is not available for in-house purchase." }, { status: 404 });
+    }
+
+    if (course.is_preparing === true) {
+      return NextResponse.json({ error: "This course is still being prepared and cannot be purchased yet. Join the waitlist on the course page." }, { status: 403 });
     }
 
     if (course.is_free === true) {
