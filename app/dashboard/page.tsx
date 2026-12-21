@@ -6,6 +6,7 @@ import { getSpecializationProgress } from "@/lib/specialization-status";
 import { recordActivityAndGetStreak } from "@/lib/streak";
 import ProfileSummary from "@/components/ProfileSummary";
 import DashboardHero from "@/components/DashboardHero";
+import ReferralCard from "@/components/ReferralCard";
 
 const statusStyles = {
   not_started: {
@@ -142,6 +143,7 @@ export default async function DashboardPage() {
         <Navbar />
 
         <section className="mx-auto max-w-4xl px-6 py-12">
+          <ReferralCard userId={user.id} />
           <DashboardHero
             firstName={firstName}
             streak={streak}
