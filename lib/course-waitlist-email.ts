@@ -5,6 +5,30 @@ function siteUrl() {
   return (process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL || "https://carinex.info").replace(/\/$/, "");
 }
 
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const WHATSAPP_LINK = /^https:\/\/(chat\.whatsapp\.com|wa\.me|whatsapp\.com)\//;
+
+// The WhatsApp group a nurse is sent to after joining a course waitlist. Each
+// specialization has its own group (specializations.whatsapp_group_url). If a
+// specialization has none yet, the general group in WHATSAPP_GROUP_URL is used.
+// Only WhatsApp links are accepted, so a typo can never send nurses to another site.
+export async function whatsappUrlForCourse(courseId: number): Promise<string | null> {
+  try {
+    const admin = createAdminClient();
+    const { data: course } = await admin.from("courses").select("specialization_id").eq("id", courseId).maybeSingle();
+    if (course?.specialization_id) {
+      const { data: spec } = await admin.from("specializations").select("whatsapp_group_url").eq("id", course.specialization_id).maybeSingle();
+      const own = (spec?.whatsapp_group_url || "").trim();
+      if (WHATSAPP_LINK.test(own)) return own;
+    }
+  } catch (error) {
+    console.error("WhatsApp link lookup failed", error);
+  }
+  const general = (process.env.WHATSAPP_GROUP_URL || "").trim();
+  return WHATSAPP_LINK.test(general) ? general : null;
+}
+
 async function sendEmail(args: { to: string; subject: string; text: string; idempotencyKey: string }) {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
     throw new Error("RESEND_API_KEY or EMAIL_FROM is missing");
@@ -28,7 +52,7 @@ async function sendEmail(args: { to: string; subject: string; text: string; idem
 }
 
 // Confirmation to the nurse who joined the waitlist.
-export async function sendWaitlistConfirmation(args: { to: string; name: string | null; courseTitle: string; waitlistId: string }) {
+export async function sendWaitlistConfirmation(args: { to: string; name: string | null; courseTitle: string; waitlistId: string; whatsappUrl?: string | null }) {
   const greeting = args.name ? `Hello ${args.name.split(" ")[0]},` : "Hello,";
   await sendEmail({
     to: args.to,
@@ -37,7 +61,8 @@ export async function sendWaitlistConfirmation(args: { to: string; name: string 
       `${greeting}\n\n` +
       `Thank you for your interest in ${args.courseTitle}. This course is still being prepared with our instructors and partners, ` +
       `and you are now on the waitlist.\n\n` +
-      `We will email you as soon as it opens. There is nothing else you need to do, and you have not been charged anything.\n\n` +
+      `We will email you as soon as it opens. You have not been charged anything.\n\n` +
+      (args.whatsappUrl ? `Join the WhatsApp group for this specialization to get updates first and talk to other nurses: ${args.whatsappUrl}\n\n` : "") +
       `In the meantime you can keep exploring your career pathways: ${siteUrl()}/dashboard\n\n` +
       `Carinex Support`,
     idempotencyKey: `waitlist-confirm-${args.waitlistId}`,
