@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { readReferralCode } from "@/lib/referral";
 
 export default function SignUpForm() {
   const router = useRouter();
@@ -41,6 +42,7 @@ export default function SignUpForm() {
     setStatus("loading");
 
     const supabase = createClient();
+    const referralCode = readReferralCode();
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -48,6 +50,7 @@ export default function SignUpForm() {
         data: {
           full_name: fullName,
           user_type: "nurse",
+          ...(referralCode ? { referral_code: referralCode } : {}),
         },
       },
     });
