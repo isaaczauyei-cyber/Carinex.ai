@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
 import CookieConsent from "@/components/CookieConsent";
+import RefCapture from "@/components/RefCapture";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -50,6 +51,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         {children}
         <CookieConsent />
+        <RefCapture />
       </body>
     </html>
   );
