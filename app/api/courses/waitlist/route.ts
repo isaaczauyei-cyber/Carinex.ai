@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendWaitlistAdminNotice, sendWaitlistConfirmation } from "@/lib/course-waitlist-email";
+import { sendWaitlistAdminNotice, sendWaitlistConfirmation, whatsappUrlForCourse } from "@/lib/course-waitlist-email";
 
 async function readCourseId(req: NextRequest) {
   try {
@@ -11,6 +11,16 @@ async function readCourseId(req: NextRequest) {
   } catch {
     return null;
   }
+}
+
+// The WhatsApp group link, for signed-in people only.
+export async function GET(req: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const courseId = Number(req.nextUrl.searchParams.get("courseId"));
+  if (!Number.isInteger(courseId) || courseId <= 0) return NextResponse.json({ error: "Invalid course." }, { status: 400 });
+  return NextResponse.json({ whatsappUrl: await whatsappUrlForCourse(courseId) });
 }
 
 // Join the waitlist ("I'm interested") for a course that is still being prepared.
@@ -37,10 +47,12 @@ export async function POST(req: NextRequest) {
 
   if (insertError) {
     // Already on the list: treat as success so the button never shows a scary error.
-    if (insertError.code === "23505") return NextResponse.json({ joined: true, alreadyJoined: true });
+    if (insertError.code === "23505") return NextResponse.json({ joined: true, alreadyJoined: true, whatsappUrl: await whatsappUrlForCourse(courseId) });
     console.error("Waitlist insert failed", insertError);
     return NextResponse.json({ error: "Could not join the waitlist. Please try again." }, { status: 500 });
   }
+
+  const whatsappUrl = await whatsappUrlForCourse(courseId);
 
   // Emails are best-effort: a failed email must never undo a successful sign-up.
   try {
@@ -50,7 +62,7 @@ export async function POST(req: NextRequest) {
     ]);
     if (user.email) {
       try {
-        await sendWaitlistConfirmation({ to: user.email, name: userRow?.full_name || null, courseTitle: course.title, waitlistId: created.id });
+        await sendWaitlistConfirmation({ to: user.email, name: userRow?.full_name || null, courseTitle: course.title, waitlistId: created.id, whatsappUrl });
         await admin.from("course_waitlist").update({ confirmation_sent_at: new Date().toISOString() }).eq("id", created.id);
       } catch (emailError) {
         console.error("Waitlist confirmation email failed", emailError);
@@ -72,7 +84,7 @@ export async function POST(req: NextRequest) {
     console.error("Waitlist follow-up failed", error);
   }
 
-  return NextResponse.json({ joined: true });
+  return NextResponse.json({ joined: true, whatsappUrl });
 }
 
 // Leave the waitlist.
