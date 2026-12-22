@@ -1,33 +1,10 @@
 import { notFound } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import SelectPathwayButton from "@/components/SelectPathwayButton";
-import CourseTracker from "@/components/CourseTracker";
+import PathwayWaitlistButton from "@/components/PathwayWaitlistButton";
 import { getSpecializationBySlug } from "@/lib/data";
 import { specializationExtras, tierStyles } from "@/lib/specialization-extras";
 import { createClient } from "@/lib/supabase/server";
-
-type CourseRow = {
-  id: number;
-  title: string;
-  track_type: string;
-  [key: string]: unknown;
-};
-
-function dedupeCourses(courses: CourseRow[], trackNational: boolean, trackGlobal: boolean): CourseRow[] {
-  const byTitle = new Map<string, CourseRow>();
-  for (const course of courses) {
-    const existing = byTitle.get(course.title);
-    if (!existing) {
-      byTitle.set(course.title, course);
-      continue;
-    }
-    const prefersThis =
-      (course.track_type === "national" && trackNational) || (course.track_type === "global" && trackGlobal);
-    if (prefersThis) byTitle.set(course.title, course);
-  }
-  return Array.from(byTitle.values());
-}
 
 export default async function PathwayDetailPage({ params }: { params: { slug: string } }) {
   const spec = getSpecializationBySlug(params.slug);
@@ -81,7 +58,7 @@ export default async function PathwayDetailPage({ params }: { params: { slug: st
             </p>
             <p className="mt-2 text-sm text-carinex-navy/60">
               Eligibility requirements, real salary ranges, certifications, employers,
-              and the full course roadmap — all free once you create an account.
+              and how to get early access when our courses open — all free once you create an account.
             </p>
             <a
               href="/signup"
@@ -97,44 +74,23 @@ export default async function PathwayDetailPage({ params }: { params: { slug: st
   }
 
   // --- Post-signup: full detail ---
+  // Courses are being built with our instructors and partners, so this page shows
+  // no courses. Interest is recorded against the specialization's courses instead.
   const { data: dbSpec } = await supabase.from("specializations").select("id").eq("slug", params.slug).maybeSingle();
 
-  const { data: rawCourses } = dbSpec
-    ? await supabase.from("courses").select("*").eq("specialization_id", dbSpec.id)
-    : { data: [] };
-
-  const { data: profile } = await supabase
-    .from("nurse_profiles")
-    .select("id, track_national, track_global")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  let completionByCourseId = new Map();
-  let nurseProfileId: string | null = null;
-  let trackNational = false;
-  let trackGlobal = false;
-  let alreadyEnrolled = false;
-
-  if (profile) {
-    nurseProfileId = profile.id;
-    trackNational = profile.track_national || false;
-    trackGlobal = profile.track_global || false;
-
-    const { data: completions } = await supabase.from("nurse_course_completions").select("*").eq("nurse_id", profile.id);
-    completionByCourseId = new Map((completions || []).map((c) => [c.course_id, c]));
-
-    if (dbSpec) {
-      const { data: enrollment } = await supabase
-        .from("nurse_specializations")
-        .select("nurse_id")
-        .eq("nurse_id", profile.id)
-        .eq("specialization_id", dbSpec.id)
-        .maybeSingle();
-      alreadyEnrolled = !!enrollment;
+  let alreadyJoined = false;
+  if (dbSpec) {
+    const { data: specCourses } = await supabase.from("courses").select("id").eq("specialization_id", dbSpec.id);
+    const ids = (specCourses || []).map((c) => c.id);
+    if (ids.length > 0) {
+      const { count } = await supabase
+        .from("course_waitlist")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .in("course_id", ids);
+      alreadyJoined = (count ?? 0) > 0;
     }
   }
-
-  const courses = dedupeCourses((rawCourses as CourseRow[]) || [], trackNational, trackGlobal);
 
   return (
     <main>
@@ -204,18 +160,10 @@ export default async function PathwayDetailPage({ params }: { params: { slug: st
 
             {(spec.employersNational.length > 0 || spec.employersGlobal.length > 0) && <details className="group overflow-hidden rounded-2xl border border-carinex-navy/10 bg-white shadow-sm"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden"><span className="flex min-w-0 items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-carinex-emerald">07</span><span><span className="block font-bold text-carinex-navy">Where you can work</span><span className="mt-0.5 block text-xs text-carinex-navy/55">Potential employers and work settings</span></span></span><span className="text-xl text-carinex-emerald transition-transform group-open:rotate-180" aria-hidden="true">⌄</span></summary><div className="border-t border-carinex-navy/5 px-4 pb-5 pt-4 sm:px-5">{spec.employersNational.length > 0 && <div><p className="text-sm font-semibold text-carinex-navy">Nigeria</p><div className="mt-2 flex flex-wrap gap-2">{spec.employersNational.map((e) => <span key={e} className="rounded-full bg-carinex-navy/5 px-3 py-1.5 text-xs text-carinex-navy/70">{e}</span>)}</div></div>}{spec.employersGlobal.length > 0 && <div className="mt-5"><p className="text-sm font-semibold text-carinex-navy">Global</p><div className="mt-2 grid gap-3 sm:grid-cols-2">{spec.employersGlobal.map((e) => <div key={e.name} className="rounded-xl border border-carinex-navy/10 p-3"><p className="text-sm font-semibold text-carinex-navy">{e.name}</p><p className="mt-1 text-sm leading-6 text-carinex-navy/60">{e.note}</p></div>)}</div></div>}</div></details>}
 
-            <details className="group overflow-hidden rounded-2xl border border-carinex-emerald/20 bg-white shadow-sm"><summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 sm:p-5 [&::-webkit-details-marker]:hidden"><span className="flex min-w-0 items-center gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg text-carinex-emerald">08</span><span><span className="block font-bold text-carinex-navy">Course pathway</span><span className="mt-0.5 block text-xs text-carinex-navy/55">Explore the learning roadmap and courses</span></span></span><span className="text-xl text-carinex-emerald transition-transform group-open:rotate-180" aria-hidden="true">⌄</span></summary><div className="border-t border-carinex-navy/5 px-4 pb-5 pt-4 sm:px-5">{courses.length === 0 ? (spec.coursePathway.length > 0 ? <div className="flex flex-col gap-2">{spec.coursePathway.map((c, i) => <div key={i} className="rounded-xl border border-carinex-navy/10 bg-slate-50 p-4 text-sm leading-6 text-carinex-navy/70">{c}</div>)}</div> : <p className="text-sm text-carinex-navy/50">Courses for this specialization are coming soon.</p>) : nurseProfileId ? <div className="flex flex-col gap-3">{courses.map((course) => <CourseTracker key={course.id} nurseId={nurseProfileId} course={course as never} completion={completionByCourseId.get(course.id) || null} />)}</div> : null}</div></details>
           </div>
         </div>
 
-        {alreadyEnrolled ? (
-          <div className="mt-10 flex items-center gap-2 text-carinex-emerald">
-            <span className="text-lg">✓</span>
-            <span className="font-semibold">You&apos;re enrolled in this pathway</span>
-          </div>
-        ) : (
-          <SelectPathwayButton slug={spec.slug} />
-        )}
+        <PathwayWaitlistButton slug={spec.slug} initiallyJoined={alreadyJoined} />
       </section>
 
       <Footer />
