@@ -32,6 +32,20 @@ export async function whatsappUrlForCourse(courseId: number): Promise<string | n
   return WHATSAPP_LINK.test(general) ? general : null;
 }
 
+// Same lookup, starting from a specialization (used by the pathway pages).
+export async function whatsappUrlForSpecialization(specializationId: number): Promise<string | null> {
+  try {
+    const admin = createAdminClient();
+    const { data: spec } = await admin.from("specializations").select("whatsapp_group_url").eq("id", specializationId).maybeSingle();
+    const own = (spec?.whatsapp_group_url || "").trim();
+    if (WHATSAPP_LINK.test(own)) return own;
+  } catch (error) {
+    console.error("WhatsApp link lookup failed", error);
+  }
+  const general = (process.env.WHATSAPP_GROUP_URL || GENERAL_WHATSAPP_GROUP).trim();
+  return WHATSAPP_LINK.test(general) ? general : null;
+}
+
 async function sendEmail(args: { to: string; subject: string; text: string; idempotencyKey: string }) {
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
     throw new Error("RESEND_API_KEY or EMAIL_FROM is missing");
