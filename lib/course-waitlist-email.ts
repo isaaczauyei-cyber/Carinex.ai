@@ -7,6 +7,9 @@ function siteUrl() {
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
+// The general Carinex group, used when a specialization has no group of its own. Setting WHATSAPP_GROUP_URL overrides it.
+const GENERAL_WHATSAPP_GROUP = "https://chat.whatsapp.com/JLdYEeDGphx2ZpxxS4vYdb?s=cl&p=a&iam=2";
+
 const WHATSAPP_LINK = /^https:\/\/(chat\.whatsapp\.com|wa\.me|whatsapp\.com)\//;
 
 // The WhatsApp group a nurse is sent to after joining a course waitlist. Each
@@ -25,7 +28,7 @@ export async function whatsappUrlForCourse(courseId: number): Promise<string | n
   } catch (error) {
     console.error("WhatsApp link lookup failed", error);
   }
-  const general = (process.env.WHATSAPP_GROUP_URL || "").trim();
+  const general = (process.env.WHATSAPP_GROUP_URL || GENERAL_WHATSAPP_GROUP).trim();
   return WHATSAPP_LINK.test(general) ? general : null;
 }
 
